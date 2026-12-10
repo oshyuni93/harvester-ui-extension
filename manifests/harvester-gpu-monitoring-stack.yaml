@@ -17,13 +17,10 @@ kind: Endpoints
 metadata:
   name: vm-gpu-server-dcgm
   namespace: cattle-monitoring-system
-subsets:
-- addresses:
-  - ip: 192.168.51.12
-  - ip: 192.168.51.14
-  ports:
-  - name: gpu-metrics
-    port: 9400
+  labels:
+    app: vm-gpu-metrics
+    release: rancher-monitoring
+subsets: []
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
