@@ -1,0 +1,140 @@
+<script>
+import Tabbed from '@shell/components/Tabbed';
+import Tab from '@shell/components/Tabbed/Tab';
+import CruResource from '@shell/components/CruResource';
+import LabeledSelect from '@shell/components/form/LabeledSelect';
+import NameNsDescription from '@shell/components/form/NameNsDescription';
+import YamlEditor from '@shell/components/YamlEditor';
+
+import CreateEditView from '@shell/mixins/create-edit-view';
+import FormValidation from '@shell/mixins/form-validation';
+import { HCI } from '@pkg/harvester/config/labels-annotations';
+
+export default {
+  name: 'HarvesterEditCloudTemplate',
+
+  emits: ['update:value'],
+
+  components: {
+    Tab,
+    Tabbed,
+    YamlEditor,
+    CruResource,
+    LabeledSelect,
+    NameNsDescription,
+  },
+
+  mixins: [CreateEditView, FormValidation],
+
+  inheritAttrs: false,
+
+  data() {
+    return {
+      config:         this.value.data?.cloudInit || '',
+      type:           this.value?.metadata?.labels?.[HCI.CLOUD_INIT] || 'user',
+      fvFormRuleSets: [{
+        path:           'metadata.name',
+        rules:          ['required'],
+        translationKey: 'nameNsDescription.name.label',
+      }],
+    };
+  },
+
+  computed: {
+    types() {
+      return [{
+        label: 'User Data',
+        value: 'user'
+      }, {
+        label: 'Network Data',
+        value: 'network'
+      }];
+    },
+  },
+
+  created() {
+    if (this.registerBeforeHook) {
+      this.registerBeforeHook(this.updateBeforeSave);
+    }
+  },
+
+  methods: {
+    update(config) {
+      this.value.data = { cloudInit: config };
+    },
+
+    updateBeforeSave() {
+      if (this.isCreate) {
+        this.value.metadata.labels = {
+          ...this.value.metadata.labels,
+          [HCI.CLOUD_INIT]: this.type,
+        };
+
+        this.value.data = { cloudInit: this.config };
+      }
+    }
+  }
+};
+</script>
+
+<template>
+  <CruResource
+    :done-route="doneRoute"
+    :mode="mode"
+    :resource="value"
+    :errors="errors"
+    :apply-hooks="applyHooks"
+    :validation-passed="fvFormIsValid"
+    @finish="save"
+    @cancel="done"
+    @error="e=>errors=e"
+  >
+    <NameNsDescription
+      :value="value"
+      :mode="mode"
+      :namespaced="true"
+      :rules="{ name: fvGetAndReportPathRules('metadata.name') }"
+      @update:value="$emit('update:value', $event)"
+    />
+
+    <Tabbed :side-tabs="true">
+      <Tab
+        name="basics"
+        :label="t('harvester.host.tabs.basics')"
+        :weight="1"
+      >
+        <div class="mb-20">
+          <LabeledSelect
+            v-model:value="type"
+            :label="t('harvester.cloudTemplate.templateType')"
+            :disabled="!isCreate"
+            :options="types"
+          />
+        </div>
+
+        <div class="resource-yaml">
+          <YamlEditor
+            ref="yamlUser"
+            v-model:value="config"
+            :mode="mode"
+            class="yaml-editor"
+            :editor-mode="mode === 'view' ? 'VIEW_CODE' : 'EDIT_CODE'"
+            @update:value="update"
+          />
+        </div>
+      </Tab>
+    </Tabbed>
+  </CruResource>
+</template>
+
+<style lang="scss" scoped>
+  $yaml-height: 200px;
+
+  :deep() .yaml-editor{
+    flex: 1;
+    min-height: $yaml-height;
+    & .code-mirror .cm-editor {
+      min-height: $yaml-height;
+    }
+  }
+</style>
