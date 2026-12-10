@@ -14,9 +14,9 @@ entries:
       catalog.cattle.io/ui-extensions-version: '>= 3.0.0 < 4.0.0'
     apiVersion: v2
     appVersion: 1.9.1
-    created: "2026-12-10T09:01:46.563408677Z"
+    created: "2026-12-10T11:53:15.083703745Z"
     description: Barastack UI Extension for Infinitystack
-    digest: 017229dabc5fc1ae80d160cc1b871a98a0789017f6fa5e1263367d7931f0ee37
+    digest: 42fd497329c3bc4d9bddd44047f308d3de4aa4ce6843ca0ac1f9607d23416ec0
     icon: https://raw.githubusercontent.com/oshyuni93/harvester-ui-extension/main/pkg/harvester/icon.svg
     name: harvester
     type: application
@@ -67,4 +67,4 @@ entries:
     urls:
     - assets/harvester/harvester-1.7.1.tgz
     version: 1.7.1
-generated: "2026-12-10T09:01:46.562609831Z"
+generated: "2026-12-10T11:53:15.083314589Z"
