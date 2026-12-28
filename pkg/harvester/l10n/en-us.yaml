@@ -34,10 +34,13 @@ nav:
     backupAndSnapshot: Backup and Snapshots
     Monitoring: Monitoring
     Logging: Logging
-    'Monitoring and Logging': Monitoring and Logging
+    'Monitoring & Logging': Monitoring and Logging
     vmimport: Virtual Machine Imports
     vmMigration: Virtual Machine Migration
     Configurations: Configurations
+    'Overlay Networks': Overlay Networks
+    'NAT & Internet': NAT & Internet
+    'Underlay Networks': Underlay Networks
 
 resourceTable:
   groupBy:

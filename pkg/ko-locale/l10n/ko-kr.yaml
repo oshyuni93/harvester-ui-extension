@@ -34,10 +34,13 @@ nav:
     backupAndSnapshot: 백업 및 스냅샷
     Monitoring: 모니터링
     Logging: 로깅
-    Monitoring and Logging: 모니터링 및 로깅
+    'Monitoring & Logging': 모니터링 및 로깅
     vmimport: 가상 머신 가져오기
     vmMigration: 가상 머신 마이그레이션
     Configurations: 구성
+    'Overlay Networks': 오버레이 네트워크
+    'NAT & Internet': NAT 및 인터넷
+    'Underlay Networks': 언더레이 네트워크
 
 resourceTable:
   groupBy:
@@ -1384,7 +1387,7 @@ harvester:
       label: V4 IP
       placeholder: 외부 서브넷의 공인 IP
   snat:
-    label: 소스 규칙
+    label: Src 규칙
     eip:
       label: EIP
       placeholder: 외부 IP 선택
@@ -1392,7 +1395,7 @@ harvester:
       label: 내부 CIDR
       placeholder: 내부 서브넷 CIDR
   dnat:
-    label: 대상 규칙
+    label: Dest 규칙
     eip:
       label: EIP
       placeholder: 외부 IP 선택
@@ -2618,13 +2621,13 @@ typeLabel:
     }
   kubeovn.io.iptablessnatrule: |-
     {count, plural,
-      one { 소스 규칙 }
-      other { 소스 규칙 }
+      one { Src 규칙 }
+      other { Src 규칙 }
     }
   kubeovn.io.iptablesdnatrule: |-
     {count, plural,
-      one { 대상 규칙 }
-      other { 대상 규칙 }
+      one { Dest 규칙 }
+      other { Dest 규칙 }
     }
   kubeovn.io.iptableseip: |-
     {count, plural,
