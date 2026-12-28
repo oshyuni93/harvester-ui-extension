@@ -522,7 +522,7 @@ harvester:
   host:
     console: 콘솔
     label: 호스트
-    inconsistentIP: '호스트 IP가 일관되지 않습니다. 현재 IP: { currentIP }, 초기 IP: { initIP ​​}'
+    inconsistentIP: '호스트 IP가 일관되지 않습니다. 현재 IP: { currentIP }, 초기 IP: { initIP }'
     noConsoleUrl: 콘솔 URL이 지정되지 않았습니다.
     promote:
       none: ' '
@@ -680,7 +680,7 @@ harvester:
       addLabel: 호스트 태그 추가
     powerAction:
       message:
-        success: '호스트 { 이름 } { 작업 }을 성공적으로 수행했습니다.'
+        success: '호스트 { name } { operation }을(를) 성공적으로 수행했습니다.'
     ntp:
       label: NTP 서버 주소
       tips: 여러 개의 IPv4 주소나 호스트 주소를 구성할 수 있습니다.
@@ -746,10 +746,10 @@ harvester:
       deleteAll: 모두 삭제
       tips: '경고: 가상 머신의 스냅샷은 가상 머신과 함께 삭제되고 볼륨의 스냅샷은 볼륨과 함께 삭제됩니다.'
     restartTip: |-
-      {다시 시작, 선택,
-       참 {다시 시작}
-       다른 {시작}
-      } 이제 가상 머신에 구성 변경 사항이 적용됩니다.
+      구성 변경 사항을 적용하려면 지금 가상 머신을 {restart, select,
+        true {다시 시작}
+        other {시작}
+      }하세요.
     runStrategy: 실행 전략
     maintenanceStrategy:
       label: 유지관리 전략
@@ -764,10 +764,10 @@ harvester:
       restartVMMessage: CPU 고정 설정을 변경하려면 변경 사항을 적용하기 위해 가상 머신을 재부팅해야 합니다.
       migrationMessage: CPU 고정이 구성되어 있으므로 이 가상 머신은 CPU 관리자가 활성화된 대상 노드로만 마이그레이션할 수 있습니다.
     restartNow: |-
-      {다시 시작, 선택,
-       참 {다시 시작}
-       다른 {시작}
-      } 시작
+      지금 {restart, select,
+        true {다시 시작}
+        other {시작}
+      }
     createSSHKey: 새로 만들기...
     genericLoginError: 인증에 실패했습니다. 다시 로그인하여 시도하세요.
     installAgent: 게스트 에이전트 설치
@@ -1103,8 +1103,8 @@ harvester:
     warning:
       uploading: |-
         {count, plural,
-         =1 {이미지 1개가 업로드 중입니다. 페이지를 새로 고치거나 닫지 마세요.}
-         다른 {{count}개의 이미지가 업로드 중입니다. 페이지를 새로 고치거나 닫지 마세요.}
+        =1 {이미지 1개가 업로드 중입니다. 페이지를 새로 고치거나 닫지 마세요.}
+        other {{count}개의 이미지가 업로드 중입니다. 페이지를 새로 고치거나 닫지 마세요.}
         }
       osUpgrade:
         uploading: '{name}이 업로드 중입니다. 페이지를 새로 고치거나 닫지 마세요.'
@@ -1855,7 +1855,7 @@ harvester:
           {matched, plural,
             =0 {{total, number}개의 노드 중 0개와 일치합니다.}
             =1 {{total, number}개의 노드 중 1개와 일치합니다: "{sample}"}
-           other {{{matched, number}개의 기존 노드 중 "{sample}"를 포함하여 {total, number}개의 노드와 일치합니다.}
+            other {기존 노드 {total, number}개 중 "{sample}"을(를) 포함하여 {matched, number}개와 일치합니다.}
           }
 
   vlanStatus:
@@ -2262,8 +2262,8 @@ harvester:
         matchesSome: |-
           {matched, plural,
             =0 {로드 밸런서가 있는 네임스페이스의 가상 머신 {total, number}개 중 0개와 일치합니다.}
-            =1 {로드 밸런서가 있는 네임스페이스의 가상 머신 {total, number}개 중 1개와 일치합니다. "{sample}"}}
-            other {로드 밸런서가 있는 네임스페이스의 기존 가상 머신 {matched, number}개 중 {total, number}개와 일치합니다("{sample}" 포함)}
+            =1 {로드 밸런서가 있는 네임스페이스의 가상 머신 {total, number}개 중 1개와 일치합니다: "{sample}"}
+            other {로드 밸런서가 있는 네임스페이스의 기존 가상 머신 {total, number}개 중 "{sample}"을(를) 포함하여 {matched, number}개와 일치합니다.}
           }
     backendServers:
       label: 백엔드 서버
