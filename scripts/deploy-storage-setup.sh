@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# Standalone installer for Harvester External Storage Setup Backend (Option 1)
+# Standalone installer for Harvester External Storage Setup (Single-Image Mode)
 # Usage:
+#   # Auto-detect running Harvester apiserver immutable image@sha256 digest:
+#   ./scripts/deploy-storage-setup.sh
+#
+#   # Or explicitly specify the single all-in-one image@sha256 digest:
 #   ./scripts/deploy-storage-setup.sh \
-#     --services-image ghcr.io/<owner>/<repo>-storage-services@sha256:<digest> \
-#     --operator-image ghcr.io/<owner>/<repo>-storage-operator@sha256:<digest> \
-#     --probe-image    ghcr.io/<owner>/<repo>-storage-probe@sha256:<digest>
+#     --image ghcr.io/oshyuni93/harvester-ui-extension@sha256:<64hex>
 #
 # Optional flags:
 #   --crds-only                     Apply CRDs only without deploying workloads
@@ -19,25 +21,15 @@ ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 CRD_FILE="$ROOT_DIR/manifests/harvester-storage-setup-crds.yaml"
 STACK_FILE="$ROOT_DIR/manifests/harvester-storage-setup-stack.yaml"
 
-SERVICES_IMAGE="${STORAGE_SERVICES_IMAGE:-}"
-OPERATOR_IMAGE="${STORAGE_OPERATOR_IMAGE:-}"
-PROBE_IMAGE="${STORAGE_PROBE_IMAGE:-}"
+IMAGE_REF="${STORAGE_SETUP_IMAGE:-}"
 CRDS_ONLY="false"
 ENABLE_SIDE_EFFECTS="false"
 EXTRA_ALLOW_CLASSES=()
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --services-image)
-      SERVICES_IMAGE="$2"
-      shift 2
-      ;;
-    --operator-image)
-      OPERATOR_IMAGE="$2"
-      shift 2
-      ;;
-    --probe-image)
-      PROBE_IMAGE="$2"
+    --image)
+      IMAGE_REF="$2"
       shift 2
       ;;
     --crds-only)
@@ -53,7 +45,7 @@ while [[ $# -gt 0 ]]; do
       shift 2
       ;;
     -h|--help)
-      sed -n '2,15p' "$0"
+      sed -n '2,18p' "$0"
       exit 0
       ;;
     *)
@@ -71,18 +63,21 @@ if [[ "$CRDS_ONLY" == "true" ]]; then
   exit 0
 fi
 
-validate_digest() {
-  local label="$1"
-  local value="$2"
-  if [[ ! "$value" =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
-    echo "ERROR: $label must be an immutable image@sha256:<64hex> digest (got: '$value')" >&2
-    exit 1
-  fi
-}
+if [[ -z "$IMAGE_REF" ]]; then
+  echo "Auto-detecting immutable image digest from harvester-system apiserver pod..."
+  RAW_ID="$(kubectl -n harvester-system get pods -l app.kubernetes.io/name=harvester \
+    -o jsonpath='{.items[0].status.containerStatuses[?(@.name=="apiserver")].imageID}' 2>/dev/null || true)"
+  IMAGE_REF="${RAW_ID#docker-pullable://}"
+  IMAGE_REF="${IMAGE_REF#docker://}"
+  IMAGE_REF="${IMAGE_REF#containerd://}"
+fi
 
-validate_digest "--services-image" "$SERVICES_IMAGE"
-validate_digest "--operator-image" "$OPERATOR_IMAGE"
-validate_digest "--probe-image" "$PROBE_IMAGE"
+if [[ ! "$IMAGE_REF" =~ ^[^[:space:]]+@sha256:[0-9a-f]{64}$ ]]; then
+  echo "ERROR: --image must be an immutable image@sha256:<64hex> digest (resolved: '$IMAGE_REF')" >&2
+  exit 1
+fi
+
+echo "Using single-image digest: $IMAGE_REF"
 
 if [[ "$ENABLE_SIDE_EFFECTS" == "true" && ${#EXTRA_ALLOW_CLASSES[@]} -eq 0 ]]; then
   echo "ERROR: --enable-side-effects requires at least one explicit --allow-storageclass <test-sc-name>" >&2
@@ -137,15 +132,11 @@ EOF
 fi
 
 echo "[3/4] Applying backend stack..."
-sed \
-  -e "s|__STORAGE_SERVICES_IMAGE__|${SERVICES_IMAGE}|g" \
-  -e "s|__STORAGE_OPERATOR_IMAGE__|${OPERATOR_IMAGE}|g" \
-  -e "s|__STORAGE_PROBE_IMAGE__|${PROBE_IMAGE}|g" \
-  "$STACK_FILE" | kubectl apply -f -
+sed -e "s|__STORAGE_SETUP_IMAGE__|${IMAGE_REF}|g" "$STACK_FILE" | kubectl apply -f -
 
 if [[ "$ENABLE_SIDE_EFFECTS" == "true" ]]; then
   echo "Enabling --enable-side-effects on storage-validation-operator for classes: ${EXTRA_ALLOW_CLASSES[*]}..."
-  ARGS_JSON='["--namespace=default,storage-validation","--allow-storageclass=*","--verifier-image='"${PROBE_IMAGE}"'","--enable-side-effects"'
+  ARGS_JSON='["--namespace=default,storage-validation","--allow-storageclass=*","--verifier-image='"${IMAGE_REF}"'","--enable-side-effects"'
   for sc in "${EXTRA_ALLOW_CLASSES[@]}"; do
     ARGS_JSON+=',"--allow-storageclass='"${sc}"'"'
   done

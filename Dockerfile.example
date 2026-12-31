@@ -52,19 +52,33 @@ RUN chmod +x /usr/local/bin/apply-gpu-monitoring.sh && \
     fi
 
 # ==============================================================================
-# 외장 스토리지 설정(CRD + Backend Stack) 매니페스트 및 자동 적용 스크립트 설정
+# 외장 스토리지 설정(Single-Image 통합: Services + Operator + Probe + Bootstrap)
 # ==============================================================================
-ARG STORAGE_SERVICES_IMAGE=""
-ARG STORAGE_OPERATOR_IMAGE=""
-ARG STORAGE_PROBE_IMAGE=""
-ENV STORAGE_SERVICES_IMAGE="${STORAGE_SERVICES_IMAGE}" \
-    STORAGE_OPERATOR_IMAGE="${STORAGE_OPERATOR_IMAGE}" \
-    STORAGE_PROBE_IMAGE="${STORAGE_PROBE_IMAGE}"
+RUN zypper --non-interactive refresh && \
+    zypper --non-interactive install --no-recommends python3 python313-pip && \
+    zypper clean -a && \
+    mkdir -p /opt/storage-setup/services /opt/storage-setup/operator /app
+
+COPY storage-setup-backend/services/requirements.txt /opt/storage-setup/services/requirements.txt
+COPY storage-setup-backend/operator/requirements.txt /opt/storage-setup/operator/requirements.txt
+
+RUN python3 -m venv /opt/storage-setup/services-venv && \
+    /opt/storage-setup/services-venv/bin/pip install --no-cache-dir -r /opt/storage-setup/services/requirements.txt && \
+    python3 -m venv /opt/storage-setup/operator-venv && \
+    /opt/storage-setup/operator-venv/bin/pip install --no-cache-dir -r /opt/storage-setup/operator/requirements.txt
+
+COPY storage-setup-backend/services/storage_setup /opt/storage-setup/services/storage_setup
+COPY storage-setup-backend/operator/controller.py /opt/storage-setup/operator/controller.py
+COPY storage-setup-backend/operator/block_probe.py /opt/storage-setup/operator/block_probe.py
+COPY storage-setup-backend/operator/block_probe.py /app/block_probe.py
+COPY storage-setup-backend/bootstrap.py /opt/storage-setup/bootstrap.py
 
 COPY manifests/harvester-storage-setup-crds.yaml /var/lib/harvester/manifests/harvester-storage-setup-crds.yaml
 COPY manifests/harvester-storage-setup-stack.yaml /var/lib/harvester/manifests/harvester-storage-setup-stack.yaml
 COPY custom-static/apply-storage-setup.sh /usr/local/bin/apply-storage-setup.sh
-RUN chmod +x /usr/local/bin/apply-storage-setup.sh && \
+
+RUN chmod -R a+rX /opt/storage-setup /app && \
+    chmod +x /usr/local/bin/apply-storage-setup.sh /opt/storage-setup/bootstrap.py && \
     if [ -f /usr/bin/entrypoint.sh ]; then \
         sed -i '2i /usr/local/bin/apply-storage-setup.sh' /usr/bin/entrypoint.sh; \
     fi

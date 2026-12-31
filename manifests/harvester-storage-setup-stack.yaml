@@ -1,10 +1,10 @@
 # ==============================================================================
-# Harvester / Infinitystack External Storage Setup Backend Stack (Option 1)
+# Harvester / Infinitystack External Storage Setup Backend Stack (Single-Image Mode)
+# - All 4 workloads and block_probe share the single Harvester all-in-one image
+#   (__STORAGE_SETUP_IMAGE__, resolved at runtime to image@sha256:<64hex>).
 # - UI communicates directly with Kubernetes API via Harvester Steve Store (no user BFF).
 # - storage-report-receiver is internal-only (ClusterIP HTTPS) for Node Agent ingestion.
 # - Default mode is PreflightReadOnly (--enable-side-effects is NOT enabled by default).
-# - Placeholders __STORAGE_SERVICES_IMAGE__, __STORAGE_OPERATOR_IMAGE__, __STORAGE_PROBE_IMAGE__
-#   must be substituted with immutable @sha256:<64hex> image digests before kubectl apply.
 # ==============================================================================
 apiVersion: v1
 kind: Namespace
@@ -340,9 +340,10 @@ spec:
           type: RuntimeDefault
       containers:
         - name: receiver
-          image: __STORAGE_SERVICES_IMAGE__
+          image: __STORAGE_SETUP_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: [uvicorn]
+          workingDir: /opt/storage-setup/services
+          command: [/opt/storage-setup/services-venv/bin/uvicorn]
           args:
             - storage_setup.app:app
             - --host=0.0.0.0
@@ -355,6 +356,12 @@ spec:
             - name: https
               containerPort: 8443
           env:
+            - name: PYTHONPATH
+              value: /opt/storage-setup/services
+            - name: PYTHONDONTWRITEBYTECODE
+              value: '1'
+            - name: PYTHONUNBUFFERED
+              value: '1'
             - name: ALLOWED_NAMESPACES
               value: ''
             - name: ALLOWED_STORAGE_CLASSES
@@ -366,7 +373,7 @@ spec:
             - name: AGENT_SERVICE_ACCOUNT
               value: storage-node-agent
             - name: APPROVED_AGENT_IMAGE
-              value: __STORAGE_SERVICES_IMAGE__
+              value: __STORAGE_SETUP_IMAGE__
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
@@ -419,10 +426,17 @@ spec:
           type: RuntimeDefault
       containers:
         - name: aggregator
-          image: __STORAGE_SERVICES_IMAGE__
+          image: __STORAGE_SETUP_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: [python, -m, storage_setup.aggregator]
+          workingDir: /opt/storage-setup/services
+          command: [/opt/storage-setup/services-venv/bin/python3, -m, storage_setup.aggregator]
           env:
+            - name: PYTHONPATH
+              value: /opt/storage-setup/services
+            - name: PYTHONDONTWRITEBYTECODE
+              value: '1'
+            - name: PYTHONUNBUFFERED
+              value: '1'
             - name: ALLOWED_NAMESPACES
               value: default,storage-validation
           securityContext:
@@ -482,12 +496,20 @@ spec:
           type: RuntimeDefault
       containers:
         - name: collector
-          image: __STORAGE_SERVICES_IMAGE__
+          image: __STORAGE_SETUP_IMAGE__
           imagePullPolicy: IfNotPresent
-          command: [python, -m, storage_setup.collector]
+          workingDir: /opt/storage-setup/services
+          command: [/opt/storage-setup/services-venv/bin/python3, -m, storage_setup.collector]
           args:
             - --endpoint=https://storage-report-receiver.storage-system.svc/api/storage-setup/v1alpha1/agent-reports
             - --interval=30
+          env:
+            - name: PYTHONPATH
+              value: /opt/storage-setup/services
+            - name: PYTHONDONTWRITEBYTECODE
+              value: '1'
+            - name: PYTHONUNBUFFERED
+              value: '1'
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false
@@ -565,12 +587,19 @@ spec:
           type: RuntimeDefault
       containers:
         - name: operator
-          image: __STORAGE_OPERATOR_IMAGE__
+          image: __STORAGE_SETUP_IMAGE__
           imagePullPolicy: IfNotPresent
+          workingDir: /opt/storage-setup/operator
+          command: [/opt/storage-setup/operator-venv/bin/python3, /opt/storage-setup/operator/controller.py]
           args:
             - --namespace=default,storage-validation
             - --allow-storageclass=*
-            - --verifier-image=__STORAGE_PROBE_IMAGE__
+            - --verifier-image=__STORAGE_SETUP_IMAGE__
+          env:
+            - name: PYTHONDONTWRITEBYTECODE
+              value: '1'
+            - name: PYTHONUNBUFFERED
+              value: '1'
           securityContext:
             privileged: false
             allowPrivilegeEscalation: false

@@ -1,6 +1,6 @@
 # /.github/workflows/build-image.yml
 
-name: Dispatch Harvester-ui-extension & Storage Setup images
+name: Dispatch Harvester-ui-extension image
 
 on:
   push:
@@ -15,88 +15,8 @@ env:
   IMAGE_TAG: v1.9.1
 
 jobs:
-  build-storage-setup-backend:
-    name: Build External Storage Setup backend images
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-    outputs:
-      services_image: ${{ steps.refs.outputs.services_image }}
-      operator_image: ${{ steps.refs.outputs.operator_image }}
-      probe_image: ${{ steps.refs.outputs.probe_image }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-        with:
-          token: ${{ secrets.WORKFLOW_PAT || secrets.GITHUB_TOKEN }}
-          submodules: recursive
-
-      - name: Normalize lowercase GHCR repository name
-        id: meta
-        run: |
-          echo "repo=$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Login to GitHub Container Registry
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build and push storage-setup-services image
-        id: services
-        uses: docker/build-push-action@v6
-        with:
-          context: ./storage-setup-backend/services
-          file: ./storage-setup-backend/services/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: |
-            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-storage-services:${{ env.IMAGE_TAG }}
-
-      - name: Build and push storage-setup-operator image
-        id: operator
-        uses: docker/build-push-action@v6
-        with:
-          context: ./storage-setup-backend/operator
-          file: ./storage-setup-backend/operator/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: |
-            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-storage-operator:${{ env.IMAGE_TAG }}
-
-      - name: Build and push storage-setup-probe image
-        id: probe
-        uses: docker/build-push-action@v6
-        with:
-          context: ./storage-setup-backend/operator
-          file: ./storage-setup-backend/operator/Dockerfile.probe
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: |
-            ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-storage-probe:${{ env.IMAGE_TAG }}
-
-      - name: Export immutable digest image references
-        id: refs
-        run: |
-          if [ -n "${{ steps.services.outputs.digest }}" ]; then
-            echo "services_image=${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-storage-services@${{ steps.services.outputs.digest }}" >> "$GITHUB_OUTPUT"
-            echo "operator_image=${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-storage-operator@${{ steps.operator.outputs.digest }}" >> "$GITHUB_OUTPUT"
-            echo "probe_image=${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}-storage-probe@${{ steps.probe.outputs.digest }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "services_image=" >> "$GITHUB_OUTPUT"
-            echo "operator_image=" >> "$GITHUB_OUTPUT"
-            echo "probe_image=" >> "$GITHUB_OUTPUT"
-          fi
-
   build:
-    name: Build Harvester-ui-extension image
-    needs: build-storage-setup-backend
+    name: Build Harvester-ui-extension single image (UI + Storage Setup backend)
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -134,9 +54,5 @@ jobs:
           context: .
           file: ./Dockerfile.example
           push: ${{ github.event_name != 'pull_request' }}
-          build-args: |
-            STORAGE_SERVICES_IMAGE=${{ needs.build-storage-setup-backend.outputs.services_image }}
-            STORAGE_OPERATOR_IMAGE=${{ needs.build-storage-setup-backend.outputs.operator_image }}
-            STORAGE_PROBE_IMAGE=${{ needs.build-storage-setup-backend.outputs.probe_image }}
           tags: |
             ${{ env.REGISTRY }}/${{ steps.meta.outputs.repo }}:${{ env.IMAGE_TAG }}

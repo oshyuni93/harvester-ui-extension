@@ -17,11 +17,7 @@ if [[ "${1:-}" == "--delete-crds" ]]; then
 fi
 
 echo "Deleting storage-setup backend stack..."
-sed \
-  -e "s|__STORAGE_SERVICES_IMAGE__|placeholder|g" \
-  -e "s|__STORAGE_OPERATOR_IMAGE__|placeholder|g" \
-  -e "s|__STORAGE_PROBE_IMAGE__|placeholder|g" \
-  "$STACK_FILE" | kubectl delete --ignore-not-found=true -f -
+sed -e "s|__STORAGE_SETUP_IMAGE__|placeholder|g" "$STACK_FILE" | kubectl delete --ignore-not-found=true -f -
 
 kubectl -n storage-system delete secret storage-report-tls --ignore-not-found=true
 kubectl -n storage-system delete configmap storage-report-ca --ignore-not-found=true
