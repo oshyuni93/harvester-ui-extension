@@ -1,0 +1,586 @@
+# ==============================================================================
+# Harvester / Infinitystack External Storage Setup Backend Stack (Option 1)
+# - UI communicates directly with Kubernetes API via Harvester Steve Store (no user BFF).
+# - storage-report-receiver is internal-only (ClusterIP HTTPS) for Node Agent ingestion.
+# - Default mode is PreflightReadOnly (--enable-side-effects is NOT enabled by default).
+# - Placeholders __STORAGE_SERVICES_IMAGE__, __STORAGE_OPERATOR_IMAGE__, __STORAGE_PROBE_IMAGE__
+#   must be substituted with immutable @sha256:<64hex> image digests before kubectl apply.
+# ==============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storage-system
+  labels:
+    app.kubernetes.io/part-of: harvester-storage-setup
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: storage-validation
+  labels:
+    app.kubernetes.io/part-of: harvester-storage-setup
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storage-report-receiver
+  namespace: storage-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storage-aggregator
+  namespace: storage-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storage-node-agent
+  namespace: storage-system
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: storage-validation-operator
+  namespace: storage-system
+---
+# ------------------------------------------------------------------------------
+# RBAC: Internal Report Receiver (NodeStorageReport ingestion only)
+# ------------------------------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storage-report-receiver
+rules:
+  - apiGroups: [authentication.k8s.io]
+    resources: [tokenreviews]
+    verbs: [create]
+  - apiGroups: ['']
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: [storage.example.com]
+    resources: [nodestoragereports]
+    verbs: [get, create, delete]
+  - apiGroups: [storage.example.com]
+    resources: [nodestoragereports/status]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: storage-report-receiver
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-report-receiver
+subjects:
+  - kind: ServiceAccount
+    name: storage-report-receiver
+    namespace: storage-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: storage-report-receiver-agent-identity
+  namespace: storage-system
+rules:
+  - apiGroups: ['']
+    resources: [pods]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-report-receiver-agent-identity
+  namespace: storage-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: storage-report-receiver-agent-identity
+subjects:
+  - kind: ServiceAccount
+    name: storage-report-receiver
+    namespace: storage-system
+---
+# ------------------------------------------------------------------------------
+# RBAC: Connection Aggregator (reconciles StorageConnection.status)
+# ------------------------------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storage-aggregator-observe
+rules:
+  - apiGroups: ['']
+    resources: [nodes]
+    verbs: [get, list]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses, csinodes]
+    verbs: [get]
+  - apiGroups: [storage.example.com]
+    resources: [nodestoragereports]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: storage-aggregator-observe
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-aggregator-observe
+subjects:
+  - kind: ServiceAccount
+    name: storage-aggregator
+    namespace: storage-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: storage-aggregator-status
+  namespace: default
+rules:
+  - apiGroups: [storage.example.com]
+    resources: [storageconnections]
+    verbs: [get, list]
+  - apiGroups: [storage.example.com]
+    resources: [storageconnections/status]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-aggregator-status
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: storage-aggregator-status
+subjects:
+  - kind: ServiceAccount
+    name: storage-aggregator
+    namespace: storage-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: storage-aggregator-status
+  namespace: storage-validation
+rules:
+  - apiGroups: [storage.example.com]
+    resources: [storageconnections]
+    verbs: [get, list]
+  - apiGroups: [storage.example.com]
+    resources: [storageconnections/status]
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-aggregator-status
+  namespace: storage-validation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: storage-aggregator-status
+subjects:
+  - kind: ServiceAccount
+    name: storage-aggregator
+    namespace: storage-system
+---
+# ------------------------------------------------------------------------------
+# RBAC: StorageValidationRun Operator (default + storage-validation namespaces)
+# ------------------------------------------------------------------------------
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: storage-validation-observer
+rules:
+  - apiGroups: ['']
+    resources: [nodes, persistentvolumes]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.k8s.io]
+    resources: [storageclasses, csinodes, volumeattachments]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.example.com]
+    resources: [nodestoragereports]
+    verbs: [get, list, watch]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: storage-validation-observer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: storage-validation-observer
+subjects:
+  - kind: ServiceAccount
+    name: storage-validation-operator
+    namespace: storage-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: storage-validation-operator
+  namespace: default
+rules:
+  - apiGroups: [storage.example.com]
+    resources: [storageconnections]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.example.com]
+    resources: [storagevalidationruns]
+    verbs: [get, list, watch, update, patch, delete]
+  - apiGroups: [storage.example.com]
+    resources: [storagevalidationruns/status, storagevalidationruns/finalizers]
+    verbs: [get, update, patch]
+  - apiGroups: ['']
+    resources: [pods, persistentvolumeclaims, configmaps]
+    verbs: [get, list, watch, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-validation-operator
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: storage-validation-operator
+subjects:
+  - kind: ServiceAccount
+    name: storage-validation-operator
+    namespace: storage-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: storage-validation-operator
+  namespace: storage-validation
+rules:
+  - apiGroups: [storage.example.com]
+    resources: [storageconnections]
+    verbs: [get, list, watch]
+  - apiGroups: [storage.example.com]
+    resources: [storagevalidationruns]
+    verbs: [get, list, watch, update, patch, delete]
+  - apiGroups: [storage.example.com]
+    resources: [storagevalidationruns/status, storagevalidationruns/finalizers]
+    verbs: [get, update, patch]
+  - apiGroups: ['']
+    resources: [pods, persistentvolumeclaims, configmaps]
+    verbs: [get, list, watch, create, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: storage-validation-operator
+  namespace: storage-validation
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: storage-validation-operator
+subjects:
+  - kind: ServiceAccount
+    name: storage-validation-operator
+    namespace: storage-system
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: storage-run-retention
+  namespace: storage-validation
+spec:
+  hard:
+    count/storagevalidationruns.storage.example.com: '32'
+---
+# ------------------------------------------------------------------------------
+# Workload 1: Internal Report Receiver (ClusterIP HTTPS, Agent ingestion only)
+# ------------------------------------------------------------------------------
+apiVersion: v1
+kind: Service
+metadata:
+  name: storage-report-receiver
+  namespace: storage-system
+  labels:
+    app: storage-report-receiver
+spec:
+  type: ClusterIP
+  selector:
+    app: storage-report-receiver
+  ports:
+    - name: https
+      port: 443
+      targetPort: 8443
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-report-receiver
+  namespace: storage-system
+  labels:
+    app: storage-report-receiver
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storage-report-receiver
+  template:
+    metadata:
+      labels:
+        app: storage-report-receiver
+    spec:
+      serviceAccountName: storage-report-receiver
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: receiver
+          image: __STORAGE_SERVICES_IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: [uvicorn]
+          args:
+            - storage_setup.app:app
+            - --host=0.0.0.0
+            - --port=8443
+            - --ssl-certfile=/var/run/storage-tls/tls.crt
+            - --ssl-keyfile=/var/run/storage-tls/tls.key
+            - --no-access-log
+            - --no-proxy-headers
+          ports:
+            - name: https
+              containerPort: 8443
+          env:
+            - name: ALLOWED_NAMESPACES
+              value: ''
+            - name: ALLOWED_STORAGE_CLASSES
+              value: ''
+            - name: AGENT_TOKEN_AUDIENCE
+              value: storage-setup-node-report
+            - name: AGENT_NAMESPACE
+              value: storage-system
+            - name: AGENT_SERVICE_ACCOUNT
+              value: storage-node-agent
+            - name: APPROVED_AGENT_IMAGE
+              value: __STORAGE_SERVICES_IMAGE__
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi
+          volumeMounts:
+            - name: tls-cert
+              mountPath: /var/run/storage-tls
+              readOnly: true
+      volumes:
+        - name: tls-cert
+          secret:
+            secretName: storage-report-tls
+            defaultMode: 0440
+---
+# ------------------------------------------------------------------------------
+# Workload 2: Connection Status Aggregator
+# ------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-aggregator
+  namespace: storage-system
+  labels:
+    app: storage-aggregator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storage-aggregator
+  template:
+    metadata:
+      labels:
+        app: storage-aggregator
+    spec:
+      serviceAccountName: storage-aggregator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: aggregator
+          image: __STORAGE_SERVICES_IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, storage_setup.aggregator]
+          env:
+            - name: ALLOWED_NAMESPACES
+              value: default,storage-validation
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 30m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 192Mi
+---
+# ------------------------------------------------------------------------------
+# Workload 3: Passive Node Agent DaemonSet (read-only /sys & /proc)
+# ------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: storage-node-agent
+  namespace: storage-system
+  labels:
+    app: storage-node-agent
+spec:
+  selector:
+    matchLabels:
+      app: storage-node-agent
+  template:
+    metadata:
+      labels:
+        app: storage-node-agent
+        storage.example.com/approved-agent: 'true'
+    spec:
+      serviceAccountName: storage-node-agent
+      automountServiceAccountToken: false
+      hostPID: false
+      hostIPC: false
+      hostNetwork: false
+      tolerations:
+        - key: node-role.kubernetes.io/control-plane
+          operator: Exists
+          effect: NoSchedule
+        - key: node-role.kubernetes.io/master
+          operator: Exists
+          effect: NoSchedule
+        - key: kubevirt.io/drain
+          operator: Exists
+          effect: NoSchedule
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: __STORAGE_SERVICES_IMAGE__
+          imagePullPolicy: IfNotPresent
+          command: [python, -m, storage_setup.collector]
+          args:
+            - --endpoint=https://storage-report-receiver.storage-system.svc/api/storage-setup/v1alpha1/agent-reports
+            - --interval=30
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              cpu: 100m
+              memory: 96Mi
+          volumeMounts:
+            - name: host-sys
+              mountPath: /host/sys
+              readOnly: true
+            - name: host-proc
+              mountPath: /host/proc
+              readOnly: true
+            - name: agent-identity
+              mountPath: /var/run/storage-agent
+              readOnly: true
+      volumes:
+        - name: host-sys
+          hostPath:
+            path: /sys
+            type: Directory
+        - name: host-proc
+          hostPath:
+            path: /proc
+            type: Directory
+        - name: agent-identity
+          projected:
+            defaultMode: 0444
+            sources:
+              - serviceAccountToken:
+                  path: token
+                  audience: storage-setup-node-report
+                  expirationSeconds: 600
+              - configMap:
+                  name: storage-report-ca
+                  items:
+                    - key: ca.crt
+                      path: ca.crt
+---
+# ------------------------------------------------------------------------------
+# Workload 4: StorageValidationRun Operator (Safe default: PreflightReadOnly)
+# To enable ProvisionAttach / MultiNodeBlock on a dedicated test StorageClass,
+# add --enable-side-effects and explicit --allow-storageclass=<test-sc-name>.
+# ------------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: storage-validation-operator
+  namespace: storage-system
+  labels:
+    app: storage-validation-operator
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: storage-validation-operator
+  template:
+    metadata:
+      labels:
+        app: storage-validation-operator
+    spec:
+      serviceAccountName: storage-validation-operator
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: operator
+          image: __STORAGE_OPERATOR_IMAGE__
+          imagePullPolicy: IfNotPresent
+          args:
+            - --namespace=default,storage-validation
+            - --allow-storageclass=*
+            - --verifier-image=__STORAGE_PROBE_IMAGE__
+          securityContext:
+            privileged: false
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 250m
+              memory: 256Mi

@@ -2478,6 +2478,170 @@ harvester:
         label: Event
       pollingInterval:
         label: Polling Interval
+  storageSetup:
+    label: External Storage Setup
+    title: External Storage Setup
+    subtitle: Manage external CSI/SAN connection profiles, CDI annotations, node diagnostics, and Block/RWX validation runs.
+    selectProfileFirst: Select or create a connection profile first.
+    crdMissingBanner: 'External storage setup CRDs ({crds}) are not installed on this cluster yet. Profile creation and validation runs are disabled until the CRDs/operator are deployed, while existing StorageClass CDI settings and CSINode drivers can still be inspected below.'
+    clusterSnapshot:
+      title: Current Cluster StorageClasses & CSINode Drivers
+      subtitle: Read-only snapshot directly from Kubernetes StorageClass and CSINode resources.
+      storageClasses: StorageClasses
+      csiNodes: CSINode Registrations
+      reclaimPolicy: Reclaim Policy
+      bindingMode: Binding Mode
+      drivers: Registered CSI Drivers
+      none: None
+    tabs:
+      ariaLabel: Storage setup tabs
+      overview: Overview
+      connections: Connection Profiles
+      nodes: Node Diagnostics
+      runs: Validation Runs
+    overview:
+      metricProfiles: Connection Profiles
+      metricNodes: Target Nodes
+      metricVolume: Volume Profile
+      metricApi: API Observation
+      observed: Observed
+      selected: Selected
+      declared: Declared
+      apiHint: Observation is separate from validation results.
+      topologyTitle: Connection Topology
+      topologyFootnote: Declared configuration only; does not prove live SAN paths.
+      scopeTitle: Validation Scope
+      scope01Title: Read-only Preflight
+      scope01Desc: PreflightReadOnly · No PVC/write side effects
+      scope02Title: Single-node Block
+      scope02Desc: ProvisionAttach · Dedicated PVC write/readback
+      scope03Title: RWX Multi-node Block
+      scope03Desc: MultiNodeBlock · Single writer / multi-node reader
+      scopeFootnote: Existing VM and Image workflows remain unchanged. VM live migration is outside this validation scope.
+      nodeSummaryDesc: Report freshness and CSI registration are evaluated independently.
+      viewDetails: View diagnostics
+      tableNode: Node
+      tableReportState: Report State
+      tableFcPort: FC Port
+      tableCsi: CSI Registration
+      tableLunPath: Test LUN Path
+      waitingSummary: Unknown · Waiting for target node summary
+      riskTitle: Known Operational Note
+      riskDesc: Vendor CSI official support scope should be verified separately per storage array and OE version.
+    connection:
+      title: Connection Profile
+      selectAria: Select connection profile
+      newProfile: New connection profile
+      name: Profile Name
+      displayName: Display Name
+      transport: Transport Protocol
+      storageClass: Existing StorageClass
+      provisioner: CSI Provisioner
+      backend: Backend Vendor
+      arrayId: Array ID
+      secretName: CSI Secret Name (same namespace)
+      secretHint: Reference by name only. Secret contents, passwords, and tokens are never read or exposed.
+      nodeSelector: Node Label Selector (JSON)
+      maxReportAge: Max Report Age (seconds)
+      paused: Pause profile
+      saveButton: Save Profile
+      resetButton: Reset to Latest
+      savedNotice: Connection profile saved. Existing CSI driver installation and SAN mapping are not modified.
+      conflictHint: If a resourceVersion conflict occurs, reset to latest and review your changes.
+    cdi:
+      title: CDI Settings
+      description: Reads actual annotations from the selected StorageClass and updates only CDI keys via CAS JSON Patch.
+      loading: Loading...
+      loadButton: Reload StorageClass Annotations
+      currentBlockAccess: Current Block Access
+      currentClone: Current Clone Strategy
+      provisionerMismatch: Selected StorageClass provisioner does not match the profile provisioner.
+      blockAccessMode: Block Access Mode
+      cloneStrategy: Clone Strategy
+      selectRequired: Current value Unknown · Selection required
+      saveButton: Save CDI Annotations Only
+      savedNotice: CDI annotations updated. Verify StorageProfile status synchronization separately.
+      conflictHint: On conflict, reload the StorageClass and review before retrying.
+      footnote: Declaring RWX is not proof of runtime validation. Only the two CDI annotation keys are patched with resourceVersion verification.
+      warnings:
+        blockAccessUnknown: Block access mode annotation could not be read; current value is Unknown.
+        extraAccessModesOutOfScope: Additional access modes exist outside this editor scope.
+        cloneStrategyUnknown: Clone strategy is currently Unknown; please select explicitly.
+    nodes:
+      title: Node Readiness
+      description: FC Online, CSI registration, and LUN multipath health are evaluated as independent signals.
+      scopeSummary: Summary observation
+      scopeRaw: Cluster NodeStorageReport + CSINode
+      registered: Registered
+      unregistered: Not Registered
+      rawPermissionNotice: Raw NodeStorageReport (WWPN/WWID) requires cluster-level read permission.
+      empty: Unknown — No target nodes or reports available in scope.
+      lastCollected: last collected
+      iscsiHint: 'Admin IQN · sessions {state}. Observing an initiator does not prove target login or LUN access.'
+      port: Port
+      stateSpeed: State / Speed
+      noFcPorts: Unknown · No FC port reports
+      noTestLun: NotTested · No validation LUN path
+      csiSourceHint: CSINode registration check (separate from plugin pod readiness)
+      received: Received
+      staleWarning: Past observations are not treated as currently healthy.
+      checkEvidence: 'Check evidence ({count})'
+    runs:
+      title: Validation Runs
+      description: Read-only preflight, single-node Block, and RWX multi-node Block tests. Functional result, cleanup, and backend reclamation are tracked separately.
+      newRequest: New Validation Request
+      retrySameKey: Retry with same payload / key
+      pendingNotice: Pending request is retained so retries reuse the same payload and idempotency key.
+      historyTitle: Run History
+      columns:
+        mode: Mode
+        phase: Phase
+        outcome: Functional Result
+        cleanup: Resource Cleanup
+        backendDeletion: Backend Reclamation
+      empty: No validation runs yet. Create a new validation request to begin.
+      uidConflict: Unknown · Run UID conflict detected. Select a run explicitly from history before tracking or cancelling.
+      preflightNote: PreflightReadOnly skips Provisioning and Attaching (zero PVC creation and zero writes).
+      trio:
+        functional: Functional Result
+        functionalHint: testOutcome · Independent of cleanup status
+        cleanup: Test Resource Cleanup
+        waiting: Waiting
+        backend: Backend Reclamation
+        backendHint: PVC/PV deletion alone does not verify SAN LUN reclamation.
+      partialWarning: Functional pass does not mean full completion. Resource cleanup or backend LUN reclamation is still pending/unverified.
+      liveResponse: Live response
+      staleResponse: Unknown or stale response
+      vmMigrationScope: VM live migration · Not covered by this test
+      cleanupDeadline: 'Cleanup deadline: {deadline}'
+      cancelRecorded: Cancellation request recorded. Check cleanup completion separately.
+      cancelButton: Request Cancellation (CAS RV)
+      acceptedNotice: Validation run created. Wait for execution and resource cleanup to complete.
+      retryHint: Retry uses the same payload and idempotency key.
+      cancelAcceptedNotice: Cancellation requested. Wait for controller observation and cleanup.
+      cancelConflictHint: On 409 conflict, inspect the latest state before retrying cancel.
+    dialog:
+      title: Confirm Validation Run
+      closeAria: Close validation dialog
+      mode: Validation Mode
+      modes:
+        preflight: Read-only · PreflightReadOnly
+        singleNode: Single Node · ProvisionAttach
+        multiNode: RWX Multi-Node · MultiNodeBlock
+      multiNodeDisabledHint: MultiNodeBlock requires controller support and create permissions.
+      approvedClass: Approved StorageClass
+      targetNodes: Target Nodes
+      timeout: Timeout (seconds)
+      readonlyNotice: Read-only preflight creates no volumes and performs no writes (acknowledged=false, budget=0).
+      dedicatedPvcNotice: Uses only a newly created dedicated raw Block PVC. Existing workload PVCs or host devices cannot be targeted.
+      multiNodeNotice: Dedicated RWX Block PVC · Single writer verified by reader pods on other nodes (distinct from VM live migration).
+      maxProvisionedBytes: Max Logical PVC Size (bytes)
+      maxWriteBytes: Max Test Write (bytes)
+      budgetFootnote: Logical limits only; minimum volume size, quota, and driver policy are enforced by the cluster.
+      acknowledgeEffects: I acknowledge test PVC creation, write I/O, and cleanup side effects within the specified budget.
+      checking: Validating...
+      submit: Create Immutable Validation Run
+      validationError: Check node count, approved StorageClass, UID, Delete reclaimPolicy, acknowledgement, and budget limits.
 
 typeDescription:
   # Map of

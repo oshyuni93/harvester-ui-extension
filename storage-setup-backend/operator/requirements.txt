@@ -1,0 +1,2 @@
+# 대상 Harvester의 Kubernetes 버전과 공식 client 호환표를 먼저 확인하십시오.
+kubernetes==34.1.0

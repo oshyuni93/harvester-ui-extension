@@ -51,4 +51,22 @@ RUN chmod +x /usr/local/bin/apply-gpu-monitoring.sh && \
         sed -i '2i /usr/local/bin/apply-gpu-monitoring.sh' /usr/bin/entrypoint.sh; \
     fi
 
+# ==============================================================================
+# 외장 스토리지 설정(CRD + Backend Stack) 매니페스트 및 자동 적용 스크립트 설정
+# ==============================================================================
+ARG STORAGE_SERVICES_IMAGE=""
+ARG STORAGE_OPERATOR_IMAGE=""
+ARG STORAGE_PROBE_IMAGE=""
+ENV STORAGE_SERVICES_IMAGE="${STORAGE_SERVICES_IMAGE}" \
+    STORAGE_OPERATOR_IMAGE="${STORAGE_OPERATOR_IMAGE}" \
+    STORAGE_PROBE_IMAGE="${STORAGE_PROBE_IMAGE}"
+
+COPY manifests/harvester-storage-setup-crds.yaml /var/lib/harvester/manifests/harvester-storage-setup-crds.yaml
+COPY manifests/harvester-storage-setup-stack.yaml /var/lib/harvester/manifests/harvester-storage-setup-stack.yaml
+COPY custom-static/apply-storage-setup.sh /usr/local/bin/apply-storage-setup.sh
+RUN chmod +x /usr/local/bin/apply-storage-setup.sh && \
+    if [ -f /usr/bin/entrypoint.sh ]; then \
+        sed -i '2i /usr/local/bin/apply-storage-setup.sh' /usr/bin/entrypoint.sh; \
+    fi
+
 ENV RANCHER_ENV="harvester"

@@ -239,6 +239,38 @@ module.exports = {
         'no-unreachable-loop':                  'off',
         'computed-property-spacing':            'off'
       }
+    },
+    {
+      files: [
+        'pkg/harvester/utils/storage-setup/**/*.ts',
+        'pkg/harvester/components/storage-setup/**/*.ts',
+      ],
+      parser:        '@typescript-eslint/parser',
+      parserOptions: {
+        ecmaVersion: 2020,
+        sourceType:  'module',
+      },
+      rules: {
+        '@typescript-eslint/no-explicit-any': 'off',
+        'no-undef':                           'off',
+      }
+    },
+    {
+      files: [
+        'pkg/harvester/components/storage-setup/**/*.vue',
+        'pkg/harvester/pages/c/_cluster/storage-setup/**/*.vue',
+      ],
+      parser:        'vue-eslint-parser',
+      parserOptions: {
+        parser:              '@typescript-eslint/parser',
+        ecmaVersion:         2020,
+        sourceType:          'module',
+        extraFileExtensions: ['.vue'],
+      },
+      rules: {
+        '@typescript-eslint/no-explicit-any': 'off',
+        'no-undef':                           'off',
+      }
     }
   ]
 };

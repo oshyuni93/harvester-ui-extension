@@ -1,0 +1,9 @@
+// Restore the v1.8 YAML editor surface color (--yaml-editor-bg) in light theme
+// so CodeMirror 6 editors remain visually distinct from the white page background.
+.yaml-editor .code-mirror .rc-code-mirror.rc-code-mirror--editor {
+  --rc-cm-bg: var(--yaml-editor-bg);
+}
+
+.theme-dark .yaml-editor .code-mirror .rc-code-mirror.rc-code-mirror--editor {
+  --rc-cm-bg: #171C22;
+}

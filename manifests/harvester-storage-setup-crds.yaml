@@ -1,0 +1,1040 @@
+# Project API contract, not an existing Harvester API. Operator implementation is in operator/.
+# Change storage.example.com to your controlled domain and verify CEL on the target Kubernetes version.
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: storageconnections.storage.example.com
+  annotations:
+    storage.example.com/design-only: 'true'
+spec:
+  group: storage.example.com
+  scope: Namespaced
+  names:
+    plural: storageconnections
+    singular: storageconnection
+    kind: StorageConnection
+    shortNames:
+    - scconn
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Ready
+      type: string
+      jsonPath: .status.conditions[?(@.type=="Ready")].status
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          apiVersion:
+            type: string
+            maxLength: 128
+          kind:
+            type: string
+            maxLength: 128
+          metadata:
+            type: object
+          spec:
+            type: object
+            properties:
+              displayName:
+                type: string
+                maxLength: 128
+              transport:
+                type: string
+                maxLength: 128
+                enum:
+                - FC
+                - iSCSI
+              driverRef:
+                type: object
+                properties:
+                  provisioner:
+                    type: string
+                    maxLength: 253
+                  nodeDaemonSetRef: &id001
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        maxLength: 253
+                    required:
+                    - name
+                  controllerDeploymentRefs:
+                    type: array
+                    items: *id001
+                    maxItems: 8
+                required:
+                - provisioner
+              backendRef:
+                type: object
+                properties:
+                  vendor:
+                    type: string
+                    maxLength: 128
+                    enum:
+                    - DellUnity
+                    - Generic
+                  arrayId:
+                    type: string
+                    maxLength: 128
+                  credentialsSecretRef: *id001
+                required:
+                - vendor
+              storageClassRefs:
+                type: array
+                items: *id001
+                maxItems: 8
+                minItems: 1
+              nodeSelector:
+                type: object
+                additionalProperties:
+                  type: string
+                  maxLength: 253
+                maxProperties: 32
+              expectations:
+                type: object
+                properties:
+                  minOnlineHBAPorts:
+                    type: integer
+                    minimum: 1
+                    maximum: 16
+                    default: 1
+                  minPathsPerValidatedVolume:
+                    type: integer
+                    minimum: 1
+                    maximum: 64
+                    default: 2
+                  maxReportAgeSeconds:
+                    type: integer
+                    minimum: 30
+                    maximum: 3600
+                    default: 120
+              paused:
+                type: boolean
+                default: false
+            required:
+            - transport
+            - driverRef
+            - storageClassRefs
+            - nodeSelector
+          status:
+            type: object
+            properties:
+              observedGeneration:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              lastEvaluatedAt: &id002
+                type: string
+                maxLength: 64
+                format: date-time
+              conditions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      maxLength: 128
+                    status:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                    reason:
+                      type: string
+                      maxLength: 128
+                    message:
+                      type: string
+                      maxLength: 2048
+                    observedGeneration:
+                      type: integer
+                      minimum: 0
+                      maximum: 2147483647
+                    lastTransitionTime: *id002
+                  required:
+                  - type
+                  - status
+                  - reason
+                  - message
+                  - lastTransitionTime
+                maxItems: 32
+                x-kubernetes-list-type: map
+                x-kubernetes-list-map-keys:
+                - type
+              resolvedStorageClasses:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                    uid:
+                      type: string
+                      maxLength: 128
+                    resourceVersion:
+                      type: string
+                      maxLength: 64
+                    provisioner:
+                      type: string
+                      maxLength: 253
+                    volumeMode:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Block
+                      - Filesystem
+                      - Unknown
+                    accessModes:
+                      type: array
+                      items:
+                        type: string
+                        maxLength: 128
+                        enum:
+                        - ReadWriteOnce
+                        - ReadWriteMany
+                        - ReadOnlyMany
+                        - ReadWriteOncePod
+                      maxItems: 4
+                    cloneStrategy:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - copy
+                      - snapshot
+                      - csi-clone
+                      - Unknown
+                  required:
+                  - name
+                  - uid
+                  - provisioner
+                maxItems: 8
+              selectedNodes:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name:
+                      type: string
+                      maxLength: 253
+                    uid:
+                      type: string
+                      maxLength: 128
+                    reportRef:
+                      type: string
+                      maxLength: 253
+                    reportObservedAt: *id002
+                    fresh:
+                      type: boolean
+                  required:
+                  - name
+                  - uid
+                maxItems: 64
+              latestValidationRunRef: *id001
+              checks:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      maxLength: 128
+                    nodeName:
+                      type: string
+                      maxLength: 253
+                    result:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Passed
+                      - Failed
+                      - Unknown
+                      - Unsupported
+                      - NotTested
+                      - Skipped
+                    reason:
+                      type: string
+                      maxLength: 128
+                    message:
+                      type: string
+                      maxLength: 2048
+                    observedAt: *id002
+                    evidenceLevel:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Declared
+                      - Observed
+                      - Tested
+                  required:
+                  - id
+                  - result
+                  - reason
+                  - evidenceLevel
+                maxItems: 256
+        required:
+        - spec
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: nodestoragereports.storage.example.com
+  annotations:
+    storage.example.com/design-only: 'true'
+spec:
+  group: storage.example.com
+  scope: Cluster
+  names:
+    plural: nodestoragereports
+    singular: nodestoragereport
+    kind: NodeStorageReport
+    shortNames:
+    - nsreport
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Collected
+      type: date
+      jsonPath: .status.receivedAt
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          apiVersion:
+            type: string
+            maxLength: 128
+          kind:
+            type: string
+            maxLength: 128
+          metadata:
+            type: object
+          spec:
+            type: object
+            properties:
+              nodeRef:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    maxLength: 253
+                  uid:
+                    type: string
+                    maxLength: 128
+                required:
+                - name
+                - uid
+            x-kubernetes-validations:
+            - rule: self == oldSelf
+              message: nodeRef is immutable; recreate for a new Node UID.
+            required:
+            - nodeRef
+          status:
+            type: object
+            properties:
+              observedGeneration:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              observedAt: &id001
+                type: string
+                maxLength: 64
+                format: date-time
+              receivedAt: *id001
+              bootID:
+                type: string
+                maxLength: 128
+              agentVersion:
+                type: string
+                maxLength: 64
+              collectionState:
+                type: string
+                maxLength: 128
+                enum:
+                - Complete
+                - Partial
+                - Unavailable
+              conditions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      maxLength: 128
+                    status:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                    reason:
+                      type: string
+                      maxLength: 128
+                    message:
+                      type: string
+                      maxLength: 2048
+                    observedGeneration:
+                      type: integer
+                      minimum: 0
+                      maximum: 2147483647
+                    lastTransitionTime: *id001
+                  required:
+                  - type
+                  - status
+                  - reason
+                  - message
+                  - lastTransitionTime
+                maxItems: 32
+                x-kubernetes-list-type: map
+                x-kubernetes-list-map-keys:
+                - type
+              fcPorts:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    host:
+                      type: string
+                      maxLength: 64
+                    portWWPN:
+                      type: string
+                      maxLength: 32
+                      pattern: ^[0-9a-f]{16}$
+                    nodeWWNN:
+                      type: string
+                      maxLength: 32
+                      pattern: ^[0-9a-f]{16}$
+                    portState:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Online
+                      - Offline
+                      - Unknown
+                    speed:
+                      type: string
+                      maxLength: 32
+                  required:
+                  - host
+                  - portWWPN
+                  - portState
+                maxItems: 32
+              iscsi:
+                type: object
+                properties:
+                  initiatorState:
+                    type: string
+                    enum: [Observed, Unknown]
+                  initiatorName:
+                    type: string
+                    maxLength: 223
+                  sessionsState:
+                    type: string
+                    enum: [Unknown]
+                required: [initiatorState, sessionsState]
+              multipath:
+                type: object
+                properties:
+                  serviceState:
+                    type: string
+                    maxLength: 128
+                    enum:
+                    - Running
+                    - Stopped
+                    - Unknown
+                    - Unsupported
+                  devices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        wwid:
+                          type: string
+                          maxLength: 256
+                        pathCount:
+                          type: integer
+                          minimum: 0
+                          maximum: 64
+                        healthyPathCount:
+                          type: integer
+                          minimum: 0
+                          maximum: 64
+                        state:
+                          type: string
+                          maxLength: 128
+                          enum:
+                          - Healthy
+                          - Degraded
+                          - Unavailable
+                          - Unknown
+                      required:
+                      - wwid
+                      - pathCount
+                      - healthyPathCount
+                      - state
+                    maxItems: 128
+              csiRegistrations:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    provisioner:
+                      type: string
+                      maxLength: 253
+                    nodeID:
+                      type: string
+                      maxLength: 256
+                    registered:
+                      type: boolean
+                    pluginPodReady:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                  required:
+                  - provisioner
+                  - registered
+                maxItems: 32
+              checks:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      maxLength: 128
+                    nodeName:
+                      type: string
+                      maxLength: 253
+                    result:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Passed
+                      - Failed
+                      - Unknown
+                      - Unsupported
+                      - NotTested
+                      - Skipped
+                    reason:
+                      type: string
+                      maxLength: 128
+                    message:
+                      type: string
+                      maxLength: 2048
+                    observedAt: *id001
+                    evidenceLevel:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Declared
+                      - Observed
+                      - Tested
+                  required:
+                  - id
+                  - result
+                  - reason
+                  - evidenceLevel
+                maxItems: 256
+        required:
+        - spec
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: storagevalidationruns.storage.example.com
+  annotations:
+    storage.example.com/design-only: 'true'
+spec:
+  group: storage.example.com
+  scope: Namespaced
+  names:
+    plural: storagevalidationruns
+    singular: storagevalidationrun
+    kind: StorageValidationRun
+    shortNames:
+    - svrun
+  versions:
+  - name: v1alpha1
+    served: true
+    storage: true
+    subresources:
+      status: {}
+    additionalPrinterColumns:
+    - name: Phase
+      type: string
+      jsonPath: .status.phase
+    schema:
+      openAPIV3Schema:
+        type: object
+        properties:
+          apiVersion:
+            type: string
+            maxLength: 128
+          kind:
+            type: string
+            maxLength: 128
+          metadata:
+            type: object
+          spec:
+            type: object
+            properties:
+              connectionRef: &id002
+                type: object
+                properties:
+                  name:
+                    type: string
+                    maxLength: 253
+                  uid:
+                    type: string
+                    maxLength: 128
+                required:
+                - name
+                - uid
+              storageClassRef:
+                type: object
+                properties:
+                  name:
+                    type: string
+                    maxLength: 253
+                required:
+                - name
+              mode:
+                type: string
+                maxLength: 128
+                enum:
+                - PreflightReadOnly
+                - ProvisionAttach
+                - MultiNodeBlock
+              nodeNames:
+                type: array
+                items:
+                  type: string
+                  maxLength: 253
+                maxItems: 8
+                minItems: 1
+                x-kubernetes-list-type: set
+              timeoutSeconds:
+                type: integer
+                minimum: 30
+                maximum: 1800
+                default: 300
+              effects:
+                type: object
+                properties:
+                  acknowledged:
+                    type: boolean
+                    default: false
+                  maxProvisionedBytes:
+                    type: integer
+                    minimum: 0
+                    maximum: 10737418240
+                    format: int64
+                    default: 0
+                  maxWriteBytes:
+                    type: integer
+                    minimum: 0
+                    maximum: 1048576
+                    default: 0
+                required:
+                - acknowledged
+                - maxProvisionedBytes
+                - maxWriteBytes
+              cleanupPolicy:
+                type: string
+                maxLength: 128
+                enum:
+                - DeleteTestResources
+              ttlSecondsAfterFinished:
+                type: integer
+                minimum: 3600
+                maximum: 604800
+                default: 86400
+            x-kubernetes-validations:
+            - rule: self == oldSelf
+              message: Run spec is immutable; create a new run to retry.
+            - rule: 'self.mode == ''PreflightReadOnly'' ? (!self.effects.acknowledged
+                && self.effects.maxProvisionedBytes == 0 && self.effects.maxWriteBytes
+                == 0) : (self.effects.acknowledged && self.effects.maxProvisionedBytes
+                >= 1073741824 && self.effects.maxWriteBytes >= 4096)'
+              message: Provisioning modes require explicit effects acknowledgement
+                and bounded capacity/write budget; read-only mode must have zero effects.
+            - rule: self.mode != 'MultiNodeBlock' || self.nodeNames.size() >= 2
+              message: MultiNodeBlock requires at least two distinct nodes.
+            - rule: self.mode != 'ProvisionAttach' || self.nodeNames.size() == 1
+              message: ProvisionAttach requires exactly one node.
+            required:
+            - connectionRef
+            - storageClassRef
+            - mode
+            - nodeNames
+            - effects
+            - cleanupPolicy
+          status:
+            type: object
+            properties:
+              observedGeneration:
+                type: integer
+                minimum: 0
+                maximum: 2147483647
+              phase:
+                type: string
+                maxLength: 128
+                enum:
+                - Pending
+                - Preflight
+                - Provisioning
+                - Attaching
+                - Verifying
+                - CleaningUp
+                - Succeeded
+                - Failed
+                - Cancelled
+              testOutcome:
+                type: string
+                maxLength: 128
+                enum:
+                - Passed
+                - Failed
+                - Cancelled
+                - NotCompleted
+              startedAt: &id001
+                type: string
+                maxLength: 64
+                format: date-time
+              finishedAt: *id001
+              conditions:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    type:
+                      type: string
+                      maxLength: 128
+                    status:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - 'True'
+                      - 'False'
+                      - Unknown
+                    reason:
+                      type: string
+                      maxLength: 128
+                    message:
+                      type: string
+                      maxLength: 2048
+                    observedGeneration:
+                      type: integer
+                      minimum: 0
+                      maximum: 2147483647
+                    lastTransitionTime: *id001
+                  required:
+                  - type
+                  - status
+                  - reason
+                  - message
+                  - lastTransitionTime
+                maxItems: 32
+                x-kubernetes-list-type: map
+                x-kubernetes-list-map-keys:
+                - type
+              checks:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      maxLength: 128
+                    nodeName:
+                      type: string
+                      maxLength: 253
+                    result:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Passed
+                      - Failed
+                      - Unknown
+                      - Unsupported
+                      - NotTested
+                      - Skipped
+                    reason:
+                      type: string
+                      maxLength: 128
+                    message:
+                      type: string
+                      maxLength: 2048
+                    observedAt: *id001
+                    evidenceLevel:
+                      type: string
+                      maxLength: 128
+                      enum:
+                      - Declared
+                      - Observed
+                      - Tested
+                  required:
+                  - id
+                  - result
+                  - reason
+                  - evidenceLevel
+                maxItems: 256
+              initiatedBy:
+                type: object
+                properties:
+                  username:
+                    type: string
+                    maxLength: 256
+                  requestedAt: *id001
+              cancellation:
+                type: object
+                properties:
+                  requested:
+                    type: boolean
+                  requestedAt: *id001
+                  requestedBy:
+                    type: string
+                    maxLength: 256
+                  observedAt: *id001
+              frozenInputs:
+                type: object
+                properties:
+                  connectionUID:
+                    type: string
+                    maxLength: 128
+                  connectionGeneration:
+                    type: integer
+                    minimum: 0
+                    maximum: 2147483647
+                  storageClassUID:
+                    type: string
+                    maxLength: 128
+                  storageClassResourceVersion:
+                    type: string
+                    maxLength: 64
+                  storageClassDigest:
+                    type: string
+                    maxLength: 128
+                  runSpecDigest:
+                    type: string
+                    maxLength: 64
+                  nodes:
+                    type: array
+                    items: *id002
+                    maxItems: 8
+              testResources:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    apiVersion:
+                      type: string
+                      maxLength: 128
+                    kind:
+                      type: string
+                      maxLength: 128
+                    namespace:
+                      type: string
+                      maxLength: 253
+                    name:
+                      type: string
+                      maxLength: 253
+                    uid:
+                      type: string
+                      maxLength: 128
+                  required:
+                  - apiVersion
+                  - kind
+                  - name
+                  - uid
+                maxItems: 32
+              backendVolumeRef:
+                type: object
+                properties:
+                  driver:
+                    type: string
+                    maxLength: 253
+                  volumeHandle:
+                    type: string
+                    maxLength: 512
+              volumeProof:
+                type: object
+                properties:
+                  pvcUID:
+                    type: string
+                    maxLength: 128
+                  pvUID:
+                    type: string
+                    maxLength: 128
+                  pvName:
+                    type: string
+                    maxLength: 253
+                  driver:
+                    type: string
+                    maxLength: 253
+                  volumeHandle:
+                    type: string
+                    maxLength: 512
+                  volumeMode:
+                    type: string
+                    enum: [Block]
+                  accessModes:
+                    type: array
+                    maxItems: 1
+                    minItems: 1
+                    items:
+                      type: string
+                      enum: [ReadWriteOnce, ReadWriteMany]
+                  provisionedBytes:
+                    type: integer
+                    format: int64
+                    enum: [1073741824]
+                  writeBytes:
+                    type: integer
+                    enum: [4096]
+                  maxProvisionedBytes:
+                    type: integer
+                    format: int64
+                    minimum: 1073741824
+                    maximum: 10737418240
+                  maxWriteBytes:
+                    type: integer
+                    minimum: 4096
+                    maximum: 1048576
+                required: [pvcUID, pvUID, pvName, driver, volumeHandle, volumeMode, accessModes, provisionedBytes, writeBytes, maxProvisionedBytes, maxWriteBytes]
+              consumerReadiness:
+                description: Pod/container Running observations only; not independent backend concurrent mapping proof.
+                type: array
+                maxItems: 8
+                items:
+                  type: object
+                  properties:
+                    podName:
+                      type: string
+                      maxLength: 253
+                    podUID:
+                      type: string
+                      maxLength: 128
+                    nodeName:
+                      type: string
+                      maxLength: 253
+                    nodeUID:
+                      type: string
+                      maxLength: 128
+                    role:
+                      type: string
+                      enum: [writer, reader]
+                    phase:
+                      type: string
+                      enum: [Running]
+                  required: [podName, podUID, nodeName, nodeUID, role, phase]
+              writerVerifiedAt: *id001
+              probeReports:
+                type: array
+                maxItems: 8
+                items:
+                  type: object
+                  properties:
+                    runUID:
+                      type: string
+                      maxLength: 128
+                    role:
+                      type: string
+                      enum: [writer, reader]
+                    nodeName:
+                      type: string
+                      maxLength: 253
+                    nodeUID:
+                      type: string
+                      maxLength: 128
+                    podName:
+                      type: string
+                      maxLength: 253
+                    podUID:
+                      type: string
+                      maxLength: 128
+                    bytesRead:
+                      type: integer
+                      enum: [4096]
+                    bytesWritten:
+                      type: integer
+                      enum: [0, 4096]
+                    sha256:
+                      type: string
+                      pattern: '^[0-9a-f]{64}$'
+                      maxLength: 64
+                    passed:
+                      type: boolean
+                  required: [runUID, role, nodeName, nodeUID, podName, podUID, bytesRead, bytesWritten, sha256, passed]
+              consumerCleanup:
+                description: Normal grace deletion observation only. AbsentOnReadyNode is not node fencing or backend unmap proof.
+                type: array
+                maxItems: 8
+                items:
+                  type: object
+                  properties:
+                    podName:
+                      type: string
+                      maxLength: 253
+                    podUID:
+                      type: string
+                      maxLength: 128
+                    nodeName:
+                      type: string
+                      maxLength: 253
+                    role:
+                      type: string
+                      enum: [writer, reader]
+                    state:
+                      type: string
+                      enum: [Terminated, GracefulDeletionRequested, AbsentOnReadyNode]
+                  required: [podName, podUID, nodeName, role, state]
+              cleanup:
+                type: object
+                properties:
+                  state:
+                    type: string
+                    maxLength: 128
+                    enum:
+                    - Pending
+                    - InProgress
+                    - Complete
+                    - Blocked
+                    - Failed
+                  backendDeletion:
+                    type: string
+                    maxLength: 128
+                    enum:
+                    - NotApplicable
+                    - Pending
+                    - Confirmed
+                    - Unverified
+                    - Failed
+                  reason:
+                    type: string
+                    maxLength: 128
+                  message:
+                    type: string
+                    maxLength: 2048
+                  lastAttemptAt: *id001
+              cleanupDeadlineAt: *id001
+              terminalReason:
+                type: string
+                maxLength: 128
+        required:
+        - spec

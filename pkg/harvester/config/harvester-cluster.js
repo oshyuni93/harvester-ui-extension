@@ -714,6 +714,7 @@ export function init($plugin, store) {
       HCI.SSH,
       HCI.CLOUD_TEMPLATE,
       HCI.STORAGE,
+      HCI.STORAGE_SETUP,
       HCI.SR_IOV,
       HCI.PCI_DEVICE,
       HCI.SR_IOVGPU_DEVICE,
@@ -1113,6 +1114,32 @@ export function init($plugin, store) {
       params: { resource: HCI.STORAGE }
     },
     exact: false,
+  });
+
+  virtualType({
+    labelKey:   'harvester.storageSetup.label',
+    group:      'advanced',
+    name:       HCI.STORAGE_SETUP,
+    namespaced: true,
+    weight:     78,
+    route:      {
+      name:   `${ PRODUCT_NAME }-c-cluster-storage-setup`,
+      params: {}
+    },
+    exact: false,
+  });
+
+  configureType(HCI.STORAGE_CONNECTION, {
+    isCreatable: true,
+    canYaml:     true,
+  });
+  configureType(HCI.NODE_STORAGE_REPORT, {
+    isCreatable: false,
+    canYaml:     true,
+  });
+  configureType(HCI.STORAGE_VALIDATION_RUN, {
+    isCreatable: true,
+    canYaml:     true,
   });
 
   virtualType({

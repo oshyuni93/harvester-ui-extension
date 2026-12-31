@@ -2478,6 +2478,170 @@ harvester:
         label: 이벤트
       pollingInterval:
         label: 폴링 간격
+  storageSetup:
+    label: 외장 스토리지 설정
+    title: 외장 스토리지 설정
+    subtitle: 외장 CSI/SAN 연결 프로필, CDI 어노테이션, 노드 진단 및 Block/RWX 검증 작업을 통합 관리합니다.
+    selectProfileFirst: 연결 프로필을 먼저 선택하거나 생성하세요.
+    crdMissingBanner: '이 클러스터에 외장 스토리지 설정 CRD({crds})가 아직 설치되지 않았습니다. CRD/오퍼레이터 배포 전까지 프로필 생성 및 검증 실행은 비활성화되며, 아래에서 기존 스토리지 클래스 CDI 설정과 CSINode 드라이버 현황은 읽기 전용으로 확인할 수 있습니다.'
+    clusterSnapshot:
+      title: 현재 클러스터 StorageClass 및 CSINode 드라이버 현황
+      subtitle: Kubernetes StorageClass 및 CSINode 리소스에서 직접 조회한 읽기 전용 현황입니다.
+      storageClasses: 스토리지 클래스
+      csiNodes: CSINode 등록 현황
+      reclaimPolicy: 회수 정책
+      bindingMode: 바인딩 모드
+      drivers: 등록된 CSI 드라이버
+      none: 없음
+    tabs:
+      ariaLabel: 외장 스토리지 설정 탭
+      overview: 개요
+      connections: 연결 프로필
+      nodes: 노드 진단
+      runs: 검증 작업
+    overview:
+      metricProfiles: 연결 프로필
+      metricNodes: 대상 노드
+      metricVolume: 볼륨 프로필
+      metricApi: API 관측
+      observed: 관측
+      selected: 선택됨
+      declared: 선언
+      apiHint: 관측 상태와 검증 결과는 별도입니다.
+      topologyTitle: 연결 구성
+      topologyFootnote: 선언된 구성이며 실제 SAN 경로 정상 여부의 증명이 아닙니다.
+      scopeTitle: 검증 범위
+      scope01Title: 읽기 전용 사전 점검
+      scope01Desc: PreflightReadOnly · 생성 / 쓰기 없음
+      scope02Title: 단일 노드 Block
+      scope02Desc: ProvisionAttach · 전용 PVC 쓰기/읽기 검증
+      scope03Title: RWX 다중 노드 Block
+      scope03Desc: MultiNodeBlock · 단일 writer / 다중 reader
+      scopeFootnote: 기존 이미지·VM 기능은 유지됩니다. VM 라이브 마이그레이션은 이 검증의 증명 범위가 아닙니다.
+      nodeSummaryDesc: 보고 신선도(Freshness)와 CSI 등록 여부를 별도로 확인합니다.
+      viewDetails: 상세 진단
+      tableNode: 노드
+      tableReportState: 보고 상태
+      tableFcPort: FC 포트
+      tableCsi: CSI 등록
+      tableLunPath: 시험 LUN 경로
+      waitingSummary: Unknown · 대상 노드 요약 대기 중
+      riskTitle: 알려진 운영 참고사항
+      riskDesc: 외장 스토리지 CSI 드라이버 공식 지원 범위는 스토리지 모델 및 OE 버전에 따라 별도 확인이 필요합니다.
+    connection:
+      title: 연결 프로필
+      selectAria: 연결 프로필 선택
+      newProfile: 새 연결 프로필
+      name: 프로필 이름
+      displayName: 표시 이름
+      transport: 연결 프로토콜
+      storageClass: 기존 StorageClass
+      provisioner: CSI Provisioner
+      backend: 백엔드 벤더
+      arrayId: Array ID
+      secretName: CSI Secret 이름 · 동일 네임스페이스
+      secretHint: 이름 참조만 사용합니다. Secret 본문·암호·토큰은 조회하거나 입력하지 않습니다.
+      nodeSelector: Node label selector (JSON)
+      maxReportAge: 보고 최대 유효 시간 (초)
+      paused: 프로필 일시 중지
+      saveButton: 프로필 저장
+      resetButton: 최신값으로 초기화
+      savedNotice: 연결 프로필이 저장되었습니다. CSI 드라이버 설치나 SAN 매핑은 변경하지 않습니다.
+      conflictHint: resourceVersion 충돌 시 최신값으로 초기화한 뒤 변경 사항을 재검토하세요.
+    cdi:
+      title: CDI 설정
+      description: 선택한 StorageClass의 실제 어노테이션을 읽어 CAS JSON Patch로 CDI 키 2개만 안전하게 변경합니다.
+      loading: 조회 중…
+      loadButton: StorageClass 현재값 조회
+      currentBlockAccess: 현재 Block 접근 모드
+      currentClone: 현재 Clone 전략
+      provisionerMismatch: 프로필의 provisioner와 선택한 StorageClass의 provisioner가 다릅니다.
+      blockAccessMode: Block 접근 모드
+      cloneStrategy: Clone 전략
+      selectRequired: 현재값 Unknown · 선택 필요
+      saveButton: CDI 어노테이션만 저장
+      savedNotice: CDI 어노테이션이 반영되었습니다. StorageProfile 상태 동기화는 별도로 확인하세요.
+      conflictHint: 충돌이 발생하면 다시 조회한 뒤 변경 사항을 재검토하세요.
+      footnote: RWX 선언은 실제 동작 검증 결과가 아닙니다. resourceVersion을 검사한 뒤 관련 어노테이션만 변경합니다.
+      warnings:
+        blockAccessUnknown: Block 접근 모드 어노테이션을 읽을 수 없습니다. 현재값은 Unknown입니다.
+        extraAccessModesOutOfScope: 현재 편집기 범위 밖의 추가 접근 모드가 포함되어 있습니다.
+        cloneStrategyUnknown: Clone 전략 현재값이 Unknown입니다. 명시적으로 선택하세요.
+    nodes:
+      title: 노드 준비 상태
+      description: FC Online, CSI 등록, LUN 멀티패스 경로는 서로 독립된 근거로 표시됩니다.
+      scopeSummary: 요약 관측
+      scopeRaw: 클러스터 NodeStorageReport + CSINode
+      registered: 등록됨
+      unregistered: 미등록
+      rawPermissionNotice: WWPN·WWID를 포함한 원본 NodeStorageReport 조회에는 클러스터 읽기 권한이 필요합니다.
+      empty: Unknown — 권한 내 대상 노드 또는 현재 보고가 없습니다.
+      lastCollected: 마지막 수집
+      iscsiHint: '관리자 전용 IQN · 세션 {state}. initiator 관측은 target 로그인이나 LUN 접근 성공을 뜻하지 않습니다.'
+      port: 포트
+      stateSpeed: 상태 / 속도
+      noFcPorts: Unknown · FC 포트 보고 없음
+      noTestLun: NotTested · 시험 LUN 경로 없음
+      csiSourceHint: CSINode 등록 관측 (플러그인 Pod 상태와 별도)
+      received: 수신 시각
+      staleWarning: 과거 수집값으로 현재 정상 판정하지 않습니다.
+      checkEvidence: '점검 근거 {count}개'
+    runs:
+      title: 검증 작업
+      description: 읽기 전용 → 단일 노드 → RWX 다중 노드 검증을 수행합니다. 기능 결과·리소스 정리·백엔드 회수를 각각 구분해 표시합니다.
+      newRequest: 새 검증 요청
+      retrySameKey: 동일 payload/key로 재시도
+      pendingNotice: 전송 결과를 확정하기 전 새 요청을 만들지 않고 동일한 Idempotency-Key로 재시도합니다.
+      historyTitle: 실행 기록
+      columns:
+        mode: 모드
+        phase: 수명주기
+        outcome: 기능 결과
+        cleanup: 리소스 정리
+        backendDeletion: 백엔드 회수
+      empty: 아직 실행 기록이 없습니다. 새 검증 요청을 구성하세요.
+      uidConflict: Unknown · Run UID 충돌이 감지되었습니다. 실행 기록에서 대상을 명시적으로 다시 선택하세요.
+      preflightNote: PreflightReadOnly는 Provisioning·Attaching을 건너뛰며 볼륨 생성·쓰기가 발생하지 않습니다.
+      trio:
+        functional: 기능 결과
+        functionalHint: testOutcome · 정리 상태와 독립
+        cleanup: 시험 리소스 정리
+        waiting: 대기 중
+        backend: 백엔드 회수 확인
+        backendHint: PVC/PV 삭제만으로 스토리지 LUN 회수를 증명하지 않습니다.
+      partialWarning: 기능 통과가 전체 완료를 의미하지 않습니다. 리소스 정리 또는 백엔드 LUN 회수 확인이 미완료 상태입니다.
+      liveResponse: 현재 실시간 응답
+      staleResponse: Unknown 또는 과거 응답
+      vmMigrationScope: VM 라이브 마이그레이션 · 증명 범위 아님
+      cleanupDeadline: '정리 기한: {deadline}'
+      cancelRecorded: 취소 요청이 기록되었습니다. 정리 완료 여부는 별도로 확인하세요.
+      cancelButton: 현재 RV로 취소 요청
+      acceptedNotice: 검증 요청이 생성되었습니다. 실행 및 시험 리소스 정리 완료를 기다려 주세요.
+      retryHint: 동일 요청과 Idempotency-Key로 재시도할 수 있습니다.
+      cancelAcceptedNotice: 취소 요청이 접수되었습니다. 컨트롤러 관측 및 정리 완료를 확인하세요.
+      cancelConflictHint: 409 충돌 시 최신 상태를 확인한 뒤 다시 취소하세요.
+    dialog:
+      title: 검증 실행 확인
+      closeAria: 실행 확인 닫기
+      mode: 시험 모드
+      modes:
+        preflight: 읽기 전용 · PreflightReadOnly
+        singleNode: 단일 노드 · ProvisionAttach
+        multiNode: RWX 다중 노드 · MultiNodeBlock
+      multiNodeDisabledHint: MultiNodeBlock은 다중 노드 컨트롤러 지원 및 생성 권한이 필요합니다.
+      approvedClass: 승인된 StorageClass
+      targetNodes: 대상 노드
+      timeout: 시험 timeout (초)
+      readonlyNotice: 볼륨 생성·쓰기가 없는 사전 점검입니다. (동의 false / 용량 0 / 쓰기 0)
+      dedicatedPvcNotice: 새 전용 raw Block PVC만 사용합니다. 기존 업무 PVC·VM 디스크·호스트 장치는 대상으로 지정할 수 없습니다.
+      multiNodeNotice: 새 RWX Block PVC에서 단일 writer 기록을 다른 노드 reader가 읽습니다. VM 라이브 마이그레이션 검증과는 다릅니다.
+      maxProvisionedBytes: 최대 논리 PVC 용량 (byte)
+      maxWriteBytes: 최대 시험 쓰기 (byte)
+      budgetFootnote: 논리적 상한이며 최소 용량·쿼터·드라이버 정책은 클러스터에서 재검증합니다.
+      acknowledgeEffects: 지정된 예산 범위 내 시험 PVC 생성·쓰기·정리 부작용을 확인했습니다.
+      checking: 구성 확인 중…
+      submit: 새 검증 Run 요청
+      validationError: 노드 수·승인 StorageClass·UID·Delete 회수 정책·동의 및 예산 범위를 확인하세요.
 
 typeDescription:
   # Map of
@@ -2799,3 +2963,27 @@ typeLabel:
       one { 마이그레이션 }
       other { 마이그레이션 }
     }
+
+codeMirror:
+  escapeText: 편집기에서 나가려면 Shift+Escape를 누르세요.
+  leaveEditor: 편집기에서 나가려면 Escape 키를 누른 다음 Tab 키를 누르세요.
+  foldLine: 줄 접기
+  unfoldLine: 줄 펼치기
+  search:
+    find: 찾기
+    next: 다음
+    previous: 이전
+    all: 모두 선택
+    matchCase: 대/소문자 구분
+    regexp: 정규 표현식
+    byWord: 단어 단위
+    replaceField: 바꾸기
+    replace: 바꾸기
+    replaceAll: 모두 바꾸기
+    close: 검색 닫기
+    clear: 검색 지우기
+    count: '{current} / {total}'
+  keymap:
+    tooltip: 키 매핑 기본 설정.
+    indicatorToolip: '키 매핑: {name}'
+    hideIndicator: '키 매핑 숨기기: {name}'

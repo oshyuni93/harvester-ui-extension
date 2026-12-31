@@ -11,6 +11,7 @@ import {
 } from './utils/l10n-globals';
 import { defineAsyncComponent } from 'vue';
 import './styles/vue-flow.scss';
+import './styles/yaml-editor.scss';
 
 // Init the package
 export default function (plugin: IPlugin) {
